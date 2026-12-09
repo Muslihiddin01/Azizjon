@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Art } from './Art';
 import ProductCard from './ProductCard';
@@ -9,10 +10,17 @@ import { useStore } from './Providers';
 import { PRODUCTS } from '@/lib/data';
 import { fmt } from '@/lib/selection';
 
+// 3D грузится только на странице товара и только в браузере.
+const Furniture3D = dynamic(() => import('./Furniture3D'), {
+  ssr: false,
+  loading: () => <div className="viewer-loading">Загружаем 3D…</div>,
+});
+
 export default function ProductView({ p, initialColor }) {
   const { add, showToast } = useStore();
   const [c, setC] = useState(initialColor);
   const [s, setS] = useState(0);
+  const [view, setView] = useState('3d');
   const price = p.price + (p.sizes ? p.sizes[s].add : 0);
   const related = PRODUCTS.filter(x => x.id !== p.id && x.cat !== p.cat).slice(0, 3);
 
@@ -25,19 +33,41 @@ export default function ProductView({ p, initialColor }) {
     <section className="wrap page">
       <nav className="crumbs"><Link href="/">Главная</Link> / <Link href="/catalog">Каталог</Link> / {p.name}</nav>
       <div className="pgrid">
-        <div className="pimg">
-          <AnimatePresence initial={false}>
-            <motion.div
-              key={c}
-              className="pimg-layer"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <Art p={p} c={c} />
-            </motion.div>
+        <div className={`pimg ${view === '3d' ? 'is-3d' : ''}`}>
+          <AnimatePresence initial={false} mode="popLayout">
+            {view === '3d' ? (
+              <motion.div
+                key="3d"
+                className="viewer"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <Furniture3D p={p} c={c} s={s} />
+                <span className="viewer-hint">Потяните, чтобы повернуть</span>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`art-${c}`}
+                className="pimg-layer"
+                initial={{ opacity: 0, scale: 0.97 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Art p={p} c={c} />
+              </motion.div>
+            )}
           </AnimatePresence>
+          <div className="view-switch">
+            {[['3d', '3D'], ['art', 'Рисунок']].map(([id, label]) => (
+              <button key={id} className={view === id ? 'on' : ''} onClick={() => setView(id)}>
+                {view === id && <motion.span className="chip-bg" layoutId="view-bg" transition={{ type: 'spring', stiffness: 400, damping: 34 }} />}
+                <span className="chip-text">{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
         <div className="pinfo">
           <span className="type">{p.type}</span>
